@@ -478,9 +478,17 @@
     try{
       data=copyValue(obj);
       repairDataShape();
-      const nos=new Set(data.students.map(s=>String(s.studentNo))),studentIds=new Set(data.students.map(s=>String(s.id)));
-      const orphanLogs=data.logs.filter(x=>!studentIds.has(String(x.studentId))&&!nos.has(String(x.no)));
-      const orphanAttendance=data.attendance.filter(x=>!studentIds.has(String(x.studentId))&&!nos.has(String(x.no)));
+       const nos=new Set(data.students.map(s=>String(s.studentNo))),studentIds=new Set(data.students.map(s=>String(s.id)));
+       const orphanRecords=[...data.logs,...data.attendance].filter(x=>!studentIds.has(String(x.studentId))&&!nos.has(String(x.no)));
+       const candidates=new Map(); orphanRecords.forEach(x=>{const no=String(x.no||'').trim(),name=String(x.name||'').trim();if(no&&name){const key=no+'\\n'+name;const item=candidates.get(key)||{no,name,ids:new Set()};item.ids.add(String(x.studentId||''));candidates.set(key,item)}});
+       for(const item of candidates.values()){
+         if(item.ids.size!==1)throw new Error(`孤儿记录的学生身份不一致：${item.no} ${item.name}`);
+         const id=[...item.ids][0]; if(nos.has(item.no)||studentIds.has(id))throw new Error(`孤儿记录与现有名单冲突：${item.no} ${item.name}`);
+         const score=data.logs.filter(x=>String(x.studentId)===id||String(x.no)===item.no).reduce((sum,x)=>sum+Number(x.delta||0),0);
+         data.students.push({id,studentNo:item.no,name:item.name,score,emoji:EMOJIS[data.students.length%EMOJIS.length]}); nos.add(item.no);studentIds.add(id);
+       }
+       const orphanLogs=data.logs.filter(x=>!studentIds.has(String(x.studentId))&&!nos.has(String(x.no)));
+       const orphanAttendance=data.attendance.filter(x=>!studentIds.has(String(x.studentId))&&!nos.has(String(x.no)));
       if(orphanLogs.length||orphanAttendance.length)throw new Error(`存在${orphanLogs.length}条孤儿加分记录、${orphanAttendance.length}条孤儿考勤记录`);
       const byStudent=new Map();data.logs.forEach(x=>{const key=String(x.studentId||x.no||'');byStudent.set(key,(byStudent.get(key)||0)+Number(x.delta||0));});
       const mismatch=data.students.find(s=>Number(s.score||0)!==Number(byStudent.get(String(s.id))||byStudent.get(String(s.studentNo))||0));

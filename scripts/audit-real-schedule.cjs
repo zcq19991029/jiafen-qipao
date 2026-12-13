@@ -1,4 +1,4 @@
-const fs=require('node:fs'),vm=require('node:vm');
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const assert=require('node:assert/strict');
 const XLSX=require('../xlsx.full.min.js');
 const html=fs.readFileSync('cloud.html','utf8');
@@ -6,7 +6,7 @@ const context=vm.createContext({XLSX,window:{XLSX}});
 for(const name of ['scheduleDate','schedulePeriodText','schoolWeekRange','schoolPeriod','schoolWeekMonday','schoolWeekNumber','schoolDateForWeek','schoolAdjustDate','parseSchoolWorkbook','schoolRowsToSchedule']){
  const line=html.split(/\r?\n/).find(x=>x.trimStart().startsWith(`function ${name}(`));vm.runInContext(line,context);
 }
-const file='C:/Users/25466/Desktop/课表.xlsx',buffer=fs.readFileSync(file);
+const file=process.argv[2]||path.resolve(__dirname,'..','..','..','课表.xlsx'),buffer=fs.readFileSync(file);
 const wb=XLSX.read(buffer,{type:'buffer'});
 for(const sn of wb.SheetNames)console.log('SHEET',sn,JSON.stringify(XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:false})));
 try{
